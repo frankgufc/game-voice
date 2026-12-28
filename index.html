@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="description" content="Читает игровые субтитры вслух с камеры телефона">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Game Voice — чтение субтитров</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d30;--panel2:#202b42;--muted:#aab6ca;--accent:#7c9cff;--green:#35c58b;--red:#ff7373}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101a30,#080c16 70%);color:#f4f7ff;font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:auto;padding:18px 14px 36px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+h1{font-size:25px;margin:0;letter-spacing:.2px}.sub{color:var(--muted);font-size:13px;margin-top:3px}
+.pill{border:1px solid #34445f;border-radius:99px;padding:7px 10px;font-size:12px;color:#c6d2e8;white-space:nowrap}
+.card{background:rgba(21,29,48,.96);border:1px solid #2b3851;border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 8px 28px #0003}
+.card h2{font-size:15px;margin:0 0 11px;color:#dbe6ff}
+.preview{position:relative;background:#05070c;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+video{width:100%;height:100%;object-fit:cover;display:none}
+#overlay{position:absolute;left:5%;top:66%;width:90%;height:25%;border:2px solid #83a5ff;border-radius:7px;box-shadow:0 0 0 999px #0004;pointer-events:none}
+.hint{color:var(--muted);font-size:12px;line-height:1.45;margin-top:9px}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+button,select,input[type=range]{font:inherit}button{border:0;border-radius:12px;padding:12px 14px;background:var(--panel2);color:white;font-weight:650;cursor:pointer}
+button.primary{background:var(--accent);color:#081126}button.start{background:var(--green);color:#062016}button.stop{background:#56313a;color:#ffe8ec}
+button:disabled{opacity:.45;cursor:not-allowed}
+select{background:#202b42;color:#fff;border:1px solid #3b4a65;border-radius:10px;padding:11px;width:100%;min-width:0}
+label{display:block;color:#c8d4e9;font-size:13px;margin:10px 0 6px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.value{float:right;color:#aab6ca}
+#recognized{min-height:72px;padding:14px;background:#0b1222;border:1px solid #2a3954;border-radius:12px;font-size:18px;line-height:1.4}
+.status{font-size:13px;color:var(--muted);margin-top:9px;min-height:18px}
+.small{font-size:12px;color:var(--muted);line-height:1.5}
+.check{display:flex;align-items:center;gap:9px;margin:10px 0;color:#d5def0;font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+footer{text-align:center;color:#77849b;font-size:11px;margin-top:18px}
+@media(min-width:600px){main{padding-top:26px}.card{padding:18px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div><h1>🎮 Game Voice</h1><div class="sub">Читает русские игровые субтитры вслух</div></div><div class="pill" id="badge">ОЖИДАНИЕ</div></div>
+
+ <section class="card">
+  <h2>1. Камера телевизора</h2>
+  <div class="preview" id="preview">
+   <div id="placeholder" class="small">Нажми «Включить камеру»<br>и разреши доступ к камере</div>
+   <video id="video" autoplay muted playsinline></video>
+   <div id="overlay"></div>
+  </div>
+  <div class="hint">Поставь телефон напротив телевизора. Синяя рамка показывает область, из которой читается текст. Наведи её на субтитры.</div>
+  <div class="row" style="margin-top:12px">
+   <button class="primary" id="cameraBtn">Включить камеру</button>
+   <button id="switchBtn" disabled>Переключить камеру</button>
+  </div>
+ </section>
+
+ <section class="card">
+  <h2>2. Область распознавания</h2>
+  <label>Положение по вертикали <span class="value" id="yVal">66%</span></label>
+  <input id="yRange" type="range" min="0" max="90" value="66">
+  <label>Высота рамки <span class="value" id="hVal">25%</span></label>
+  <input id="hRange" type="range" min="8" max="55" value="25">
+  <label>Ширина рамки <span class="value" id="wVal">90%</span></label>
+  <input id="wRange" type="range" min="40" max="100" value="90">
+  <label>Частота проверки <span class="value" id="intervalVal">1,0 сек</span></label>
+  <input id="intervalRange" type="range" min="600" max="2500" step="100" value="1000">
+  <div class="hint">Начни с рамки в нижней части экрана. Если субтитры расположены выше — подними рамку.</div>
+ </section>
+
+ <section class="card">
+  <h2>3. Голос</h2>
+  <label for="voiceSelect">Русский голос устройства</label>
+  <select id="voiceSelect"><option value="">Сначала загрузите голоса…</option></select>
+  <label>Скорость речи <span class="value" id="rateVal">1,0×</span></label>
+  <input id="rateRange" type="range" min="0.75" max="1.4" step="0.05" value="1">
+  <label>Громкость <span class="value" id="volumeVal">100%</span></label>
+  <input id="volumeRange" type="range" min="0.2" max="1" step="0.05" value="1">
+  <div class="row" style="margin-top:12px"><button id="testBtn">Проверить голос</button><button id="stopVoiceBtn">Остановить речь</button></div>
+ </section>
+
+ <section class="card">
+  <h2>4. Распознавание</h2>
+  <div id="recognized">Здесь появится распознанная реплика.</div>
+  <div class="status" id="status">Готово к запуску.</div>
+  <label class="check"><input type="checkbox" id="autoSpeak" checked> Автоматически озвучивать новые реплики</label>
+  <label class="check"><input type="checkbox" id="dedupe" checked> Не повторять уже прочитанный текст</label>
+  <label class="check"><input type="checkbox" id="keepAwake" checked> Не выключать экран во время чтения (если поддерживается)</label>
+  <div class="row" style="margin-top:12px">
+   <button class="start" id="startBtn" disabled>▶ Начать чтение</button>
+   <button class="stop" id="pauseBtn" disabled>Ⅱ Пауза</button>
+  </div>
+  <div class="small" style="margin-top:10px">При первом запуске потребуется загрузить OCR-модуль и русскую языковую модель. Для этого нужен интернет. После загрузки распознавание выполняется на устройстве.</div>
+ </section>
+ <footer>Прототип 0.1 · Камера и распознавание работают в браузере</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const video=$('video'), canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true});
+let stream=null, worker=null, running=false, busy=false, facing='environment', lastText='', recent=[], timer=null, wakeLock=null, voices=[];
+function status(s){$('status').textContent=s}
+function badge(s){$('badge').textContent=s}
+function loadVoices(){
+ voices=speechSynthesis.getVoices();
+ const ru=voices.filter(v=>v.lang.toLowerCase().startsWith('ru'));
+ const sel=$('voiceSelect'); sel.innerHTML='';
+ (ru.length?ru:voices).forEach((v)=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o)});
+ if(!ru.length) {const o=document.createElement('option');o.value='';o.textContent='Русский голос не найден — установи русский TTS в Android';sel.prepend(o)}
+}
+speechSynthesis.onvoiceschanged=loadVoices; loadVoices();
+function speak(text){
+ if(!$('autoSpeak').checked)return;
+ const u=new SpeechSynthesisUtterance(text);u.lang='ru-RU';u.rate=+$('rateRange').value;u.volume=+$('volumeRange').value;
+ const v=voices.find(x=>x.name===$('voiceSelect').value);if(v)u.voice=v;
+ speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+async function camera(){
+ try{
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920},height:{ideal:1080}},audio:false});
+  video.srcObject=stream;video.style.display='block';$('placeholder').style.display='none';
+  $('switchBtn').disabled=false;$('startBtn').disabled=false;status('Камера включена. Настрой рамку на субтитры.');badge('КАМЕРА АКТИВНА');
+ }catch(e){status('Не удалось включить камеру: '+e.message+'. Открой страницу по HTTPS и разреши доступ к камере.')}
+}
+$('cameraBtn').onclick=camera;
+$('switchBtn').onclick=()=>{facing=facing==='environment'?'user':'environment';camera()};
+function updateFrame(){
+ const y=+$('yRange').value,h=+$('hRange').value,w=+$('wRange').value;
+ $('overlay').style.top=y+'%';$('overlay').style.height=h+'%';$('overlay').style.width=w+'%';$('overlay').style.left=((100-w)/2)+'%';
+ $('yVal').textContent=y+'%';$('hVal').textContent=h+'%';$('wVal').textContent=w+'%';
+}
+['yRange','hRange','wRange'].forEach(id=>$(id).oninput=updateFrame);updateFrame();
+$('intervalRange').oninput=()=>{$('intervalVal').textContent=(+$('intervalRange').value/1000).toFixed(1).replace('.',',')+' сек'};
+$('rateRange').oninput=()=>{$('rateVal').textContent=(+$('rateRange').value).toFixed(2).replace('.',',')+'×'};
+$('volumeRange').oninput=()=>{$('volumeVal').textContent=Math.round(+$('volumeRange').value*100)+'%'};
+$('testBtn').onclick=()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Проверка русского голоса. Субтитры будут озвучиваться автоматически.');u.lang='ru-RU';u.rate=+$('rateRange').value;const v=voices.find(x=>x.name===$('voiceSelect').value);if(v)u.voice=v;speechSynthesis.speak(u)};
+$('stopVoiceBtn').onclick=()=>speechSynthesis.cancel();
+function normalize(s){return s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim()}
+function cropFrame(){
+ const vw=video.videoWidth,vh=video.videoHeight;if(!vw||!vh)return false;
+ const x=+$('wRange').value, w=+$('wRange').value, y=+$('yRange').value,h=+$('hRange').value;
+ const sx=Math.round(vw*(100-w)/200), sy=Math.round(vh*y/100), sw=Math.round(vw*w/100), sh=Math.round(vh*h/100);
+ canvas.width=Math.max(1,sw*2);canvas.height=Math.max(1,sh*2);
+ ctx.filter='contrast(1.35) grayscale(1)';ctx.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);ctx.filter='none';return true;
+}
+async function recognize(){
+ if(!running||busy||!worker||!cropFrame())return;
+ busy=true;
+ try{
+  const {data:{text}}=await worker.recognize(canvas);
+  const cleaned=text.replace(/\s+/g,' ').trim(), key=normalize(cleaned);
+  if(key.length>=2){
+   $('recognized').textContent=cleaned;
+   const duplicate=recent.includes(key);
+   if(!duplicate||!$('dedupe').checked){
+    recent.push(key);if(recent.length>30)recent.shift();
+    lastText=key;speak(cleaned);
+   }
+   status(duplicate?'Повтор субтитра пропущен.':'Распознана новая реплика.');
+  }else status('Ищу субтитры…');
+ }catch(e){status('Ошибка распознавания: '+e.message)}
+ finally{busy=false}
+}
+async function start(){
+ if(!stream){status('Сначала включи камеру.');return}
+ if(!worker){
+  status('Загружаю распознавание русского текста…');badge('ЗАГРУЗКА OCR');
+  try{worker=await Tesseract.createWorker('rus',1,{logger:m=>{if(m.status==='recognizing text')status('Распознавание… '+Math.round((m.progress||0)*100)+'%')}})}
+  catch(e){status('Не удалось загрузить OCR. Проверь интернет и обнови страницу. '+e.message);badge('ОШИБКА');return}
+ }
+ running=true;badge('ЧТЕНИЕ ВКЛЮЧЕНО');$('startBtn').disabled=true;$('pauseBtn').disabled=false;
+ if($('keepAwake').checked&&'wakeLock'in navigator){try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
+ recognize();timer=setInterval(recognize,+$('intervalRange').value);status('Читаю субтитры. Можно играть!');
+}
+function pause(){running=false;clearInterval(timer);speechSynthesis.cancel();$('startBtn').disabled=!stream;$('pauseBtn').disabled=true;badge('ПАУЗА');status('Чтение приостановлено.')}
+$('startBtn').onclick=start;$('pauseBtn').onclick=pause;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){status('Браузер свернут — Android может приостановить камеру или речь. Верни страницу на экран.')}});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
